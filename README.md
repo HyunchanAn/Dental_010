@@ -22,6 +22,9 @@
 4. [4단계: 동적 정중선 추정 및 인접 치간 거리 비율 검증 (`verify_missing_teeth` / `evaluate_missing_teeth_from_boxes`)]:
    - 중절치(`#11, #21, #31, #41`) 바운딩 박스 중심으로부터 동적 정중선(`midline_x`)을 추정합니다.
    - 결손 후보 치아의 근심(Mesial) 및 원심(Distal) 인접치가 모두 존재할 때 중심간 거리 비율(`r_gap > 0.65` 또는 인접치 폭 대비 `gap_ratio >= 1.55`)을 충족하는 경우에만 `verified_missing`으로 확정하고, 교정 발치 후 치아 이동으로 공간이 닫힌 경우에는 `UNCERTAIN_DRIFT_OR_IMPACTION`으로 분류합니다.
+5. [5단계: `Dental_008` HiTL 계약 및 과잉치·유치·임플란트 분리 (`analyze_dentition_from_hitl_doc`)]:
+   - `PanoramaHiTLDocument` 치아 목록에서 과잉치(`#19, #29, #39, #49` 및 `is_supernumerary=True`, 정중과잉치 `mesiodens` 자동 판별)와 잔존 유치(`#51~#85`, 계승 영구치 매핑)를 영구치 폭 평균 및 최소 치아 수 산정에서 먼저 분리하여 오판을 방지합니다.
+   - `Dental_013` 수복물 태그(`Implant`)가 부여된 치아는 `implant_replaced_fdi`로 별도 집계하고 `doc.missing_fdi` 및 `doc.image_meta.midline_x`를 자동 갱신합니다.
 
 - [가중치 파일 안내]: 본 모듈은 별도의 딥러닝 가중치 파일이 불필요한 규칙 기반 기하학 휴리스틱 모듈입니다.
 

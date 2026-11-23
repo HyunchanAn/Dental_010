@@ -27,3 +27,8 @@
 
 2026-10-28
 - 이슈 #2 해결: `requirements.txt`에 `numpy` 및 `opencv-python-headless`를 명시하고 `Dental_000/tests/tests_009_010/test_integrated_pipeline.py` 미수집(Exit Code 5) 결함 수정 및 `.github/workflows/ci.yml` 자체 테스트(`tests/`) 병행 실행을 적용하여 원격 CI 복구 완료.
+
+2026-11-23
+- 이슈 #3 해결 (`[P2] 008 FDI 번호 기반 결손치·과잉치 판정 연동`):
+  - `src/detector.py`에 `analyze_dentition_from_hitl_doc` 및 `MissingToothDetector.detect_from_hitl_doc` 구현: `Dental_008` `PanoramaHiTLDocument`를 직접 소비하여 과잉치(`19/29/39/49`, 정중과잉치 `mesiodens` 세분류)와 잔존 유치(`51..85`)를 영구치 치간 갭 산출 전 격리하고, `Dental_013` `Implant` 수복 치아(`implant_replaced_fdi`) 분리 집계 및 `doc.missing_fdi` 자동 기록 연동 완료.
+  - `tests/test_detector.py` 단위 테스트 보강 및 전체 통과 확인.

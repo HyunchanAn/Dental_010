@@ -3,9 +3,15 @@ import sys
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from dental_core.schemas.panorama_contract import (
+    PanoramaHiTLDocument,
+    PanoramaImageMeta,
+    ToothAnnotation,
+)
 from src.detector import (
     MissingToothDetector,
     MissingSupernumeraryDetector,
+    analyze_dentition_from_hitl_doc,
     verify_missing_teeth,
     evaluate_missing_teeth_from_boxes,
     estimate_dynamic_midline_x,
@@ -97,3 +103,49 @@ def test_closed_orthodontic_space_flagged_as_uncertain():
     assert 14 in res["uncertain_missing"]
     midline = estimate_dynamic_midline_x(kept_fdi, kept_boxes)
     assert 470.0 <= midline <= 520.0
+
+
+def test_analyze_dentition_from_hitl_doc_isolates_supernumerary_implant_and_deciduous():
+    fdi_labels, boxes = make_full_arch_boxes()
+    teeth = []
+    for fdi, box in zip(fdi_labels, boxes):
+        # Remove #16 (verified missing) and #35 (replaced by retained deciduous #75 in closed space)
+        if fdi in {16, 35}:
+            continue
+        tags = ["Implant", "Crown/Bridge"] if fdi == 46 else []
+        teeth.append(ToothAnnotation(fdi=fdi, bbox_xyxy=box, restoration_tags=tags))
+
+    # Add a maxillary midline mesiodens (#19) and a retained deciduous molar (#75)
+    teeth.append(
+        ToothAnnotation(
+            fdi=19,
+            bbox_xyxy=[480.0, 130.0, 505.0, 195.0],
+            confidence=0.91,
+            is_supernumerary=True,
+        )
+    )
+    teeth.append(
+        ToothAnnotation(
+            fdi=75,
+            bbox_xyxy=[700.0, 285.0, 738.0, 355.0],
+            confidence=0.87,
+        )
+    )
+
+    doc = PanoramaHiTLDocument(
+        image_meta=PanoramaImageMeta(filename="dentition_case.png", width=1024, height=512),
+        teeth=teeth,
+    )
+    res = analyze_dentition_from_hitl_doc(doc)
+
+    assert 16 in res["verified_missing"]
+    assert 46 in res["implant_replaced_fdi"]
+    assert 46 not in res["verified_missing"]
+    assert res["retained_deciduous_fdi"] == [75]
+    assert res["supernumerary_fdi"] == [19]
+    assert res["supernumerary_teeth"][0]["subtype"] == "mesiodens"
+    assert doc.missing_fdi == res["verified_missing"]
+    assert doc.image_meta.midline_x is not None
+
+    detail_35 = next(d for d in res["details"] if d.get("fdi") == 35)
+    assert detail_35.get("retained_deciduous_fdi") == 75
