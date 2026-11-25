@@ -60,7 +60,7 @@ def verify_missing_teeth(
     img_height: int = 512,
     midline_x: Optional[float] = None,
     min_teeth_guard: int = 8,
-    r_gap_threshold: float = 0.65,
+    r_gap_threshold: float = 1.55,
     gap_ratio_threshold: float = 1.55,
 ) -> Dict[str, Any]:
     """
@@ -69,8 +69,8 @@ def verify_missing_teeth(
     2) Supernumerary/deciduous separation so non-permanent boxes do not skew gap widths.
     3) Minimum detected teeth safety guard (< 8 permanent teeth -> defer verification).
     4) Posterior distal tooth isolation (FDI #17/#18/#27/#28/#37/#38/#47/#48 -> uncertain_missing).
-    5) Dynamic midline estimation and adjacent tooth center/span gap ratio verification
-       (r_gap > 0.65 or center-to-center gap_ratio >= 1.55 * mean adjacent width).
+    5) Dynamic midline estimation and adjacent tooth center-to-center gap ratio verification
+       (r_gap >= 1.55 or local gap_ratio >= 1.55 * mean adjacent width).
     """
     detected_set = set(int(x) for x in detected_fdi_labels if int(x) != 0)
     candidate_missing = sorted(list(ALL_PERMANENT_FDI - detected_set))
@@ -121,7 +121,16 @@ def verify_missing_teeth(
             ],
         }
 
-    fdi_to_box: Dict[int, List[float]] = {fdi: box for fdi, box in perm_pairs}
+    fdi_to_box: Dict[int, List[float]] = {}
+    for fdi, box in perm_pairs:
+        if fdi not in fdi_to_box:
+            fdi_to_box[fdi] = box
+        else:
+            prev = fdi_to_box[fdi]
+            prev_area = max(0.0, float(prev[2]) - float(prev[0])) * max(0.0, float(prev[3]) - float(prev[1]))
+            curr_area = max(0.0, float(box[2]) - float(box[0])) * max(0.0, float(box[3]) - float(box[1]))
+            if curr_area > prev_area:
+                fdi_to_box[fdi] = box
     widths = [max(1.0, float(b[2]) - float(b[0])) for b in perm_boxes]
     avg_tooth_width = float(np.mean(widths)) if widths else 50.0
 
